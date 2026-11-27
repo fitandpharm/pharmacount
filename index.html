@@ -538,7 +538,7 @@ html.big .hrow .chip-btn{margin-left:auto}
 'use strict';
 
 /* ---------- ตั้งค่าและที่เก็บในเครื่อง ---------- */
-const APP_VER = '2026-11-20.6';   // เปลี่ยนทุกครั้งที่อัปโหลด index.html ใหม่ (แอปใช้เช็กว่ามีเวอร์ชันใหม่)
+const APP_VER = '2026-11-27.1';   // เปลี่ยนทุกครั้งที่อัปโหลด index.html ใหม่ (แอปใช้เช็กว่ามีเวอร์ชันใหม่)
 const store = {
   get(k, d) { try { const v = localStorage.getItem('pc_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('pc_' + k, JSON.stringify(v)); } catch (e) {} }
@@ -555,14 +555,17 @@ try { const k = (location.hash.match(/[#&]k=([^&]+)/) || [])[1]; if (k && !store
 function keepKey(pin) { try { history.replaceState(null, '', location.pathname + (pin ? '#k=' + encodeURIComponent(btoa(pin)) : '')); } catch (e) {} }
 if (qs.get('api') || qs.get('pin') || qs.has('openExternalBrowser')) keepKey(store.get('pin', ''));
 // ลิงก์ระบบของร้าน (Apps Script) ฝังไว้ในแอป: ไม่ใช่ความลับ เพราะต้องมีรหัสร้านถึงจะอ่าน/เขียนข้อมูลได้
-const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbw4_JeW_ZdVEFxO4yv0OvTwW61uSk6CtYRPSJBepHLJb31kB-omU2rhOQRDcAIM-FvsNw/exec';
+const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbzKRvoG7a4LXssI3xay6DwaUV4jXH4YGutSAegAfEAT9Gq5dp8cqiTpoF89tySHfMzIfA/exec';
 const validApi = u => /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(String(u || '').trim());
 // สาขาของร้าน: แต่ละสาขามีชีตของตัวเอง (ลิงก์ /exec ไม่ใช่ความลับ ต้องมีรหัสร้านถึงจะอ่าน/เขียนได้) · api ว่าง = ยังไม่เปิดใช้
 const BRANCHES = [
   { code: 'US51', name: 'อุดมสุข 51', note: 'สาขาหลัก', api: DEFAULT_API },
-  { code: 'US9', name: 'อุดมสุข 9', api: 'https://script.google.com/macros/s/AKfycbz8X-pnBW3waA1hfiPPaMTVB9DnPMQEauU_MNUhb098xBrHlIFe_vwtr0MQwbtBf8u42A/exec' },
-  { code: 'ON46', name: 'อ่อนนุช 46', api: '' },
+  { code: 'US9', name: 'อุดมสุข 9', api: 'https://script.google.com/macros/s/AKfycby7f4gKilmT2L54OnLZEmmVCJLGyAWixboefi-5bhJHruE1MCm0KQQbtJE4NowvPpN3/exec' },
+  { code: 'ON46', name: 'อ่อนนุช 46', api: 'https://script.google.com/macros/s/AKfycbz9OCUQLRo-hpKz9EWXc9CubZ5ycPqHBAWcPZbp5xVEHzWzwJcYap3yIMfkW6HneKSn/exec' },
+  { code: 'MD', name: 'MD', api: 'https://script.google.com/macros/s/AKfycbxitAA28W-3eHt3GJmhsosLHUls4Av_0IZK8bidyn5Z9T6AuxUdIQxTp_0oVuC1qLpWTA/exec' },
 ];
+// ลิงก์ระบบเดิม (ก่อนย้ายไปบัญชีร้าน 27/11/2026): เครื่องที่ยังจำลิงก์เก่าไว้ ย้ายไปลิงก์ใหม่ของสาขาเดียวกันให้อัตโนมัติ
+const MOVED_API = { 'https://script.google.com/macros/s/AKfycbw4_JeW_ZdVEFxO4yv0OvTwW61uSk6CtYRPSJBepHLJb31kB-omU2rhOQRDcAIM-FvsNw/exec': 'https://script.google.com/macros/s/AKfycbzKRvoG7a4LXssI3xay6DwaUV4jXH4YGutSAegAfEAT9Gq5dp8cqiTpoF89tySHfMzIfA/exec', 'https://script.google.com/macros/s/AKfycbz8X-pnBW3waA1hfiPPaMTVB9DnPMQEauU_MNUhb098xBrHlIFe_vwtr0MQwbtBf8u42A/exec': 'https://script.google.com/macros/s/AKfycby7f4gKilmT2L54OnLZEmmVCJLGyAWixboefi-5bhJHruE1MCm0KQQbtJE4NowvPpN3/exec' };
 // เครื่องกลาง (ใช้ร่วมกันหลายคน): จำชื่อผู้นับไว้แค่จนปิดแอป และถามใหม่เมื่อเปิดกลับมาหลังพักนาน
 const shared = store.get('shared', false);
 const sess = {
@@ -571,7 +574,9 @@ const sess = {
 };
 const whoGet = k => shared ? sess.get(k) : store.get(k, '');
 const whoSet = (k, v) => shared ? sess.set(k, v) : store.set(k, v);
-const cfg = { api: validApi(store.get('api', '')) ? store.get('api', '') : DEFAULT_API, pin: store.get('pin', ''), counter: whoGet('counter'), cpin: whoGet('cpin') };
+const savedApi = MOVED_API[store.get('api', '')] || store.get('api', '');
+if (savedApi !== store.get('api', '')) store.set('api', savedApi);
+const cfg = { api: validApi(savedApi) ? savedApi : DEFAULT_API, pin: store.get('pin', ''), counter: whoGet('counter'), cpin: whoGet('cpin') };
 if (cfg.pin && !/[#&]k=/.test(location.hash)) keepKey(cfg.pin);
 const branchOf = api => BRANCHES.find(b => b.api && b.api === String(api || '').trim()) || null;
 const curBranch = branchOf(cfg.api);
